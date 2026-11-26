@@ -1,0 +1,7 @@
+build/
+dist/
+_stage/
+*.tmp
+*.user
+.vs/
+build*_log.txt

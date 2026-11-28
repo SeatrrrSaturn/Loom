@@ -73,7 +73,7 @@ LoomEditor::LoomEditor (LoomAudioProcessor& p)
 
     addAndMakeVisible (canvas);
 
-    for (auto* b : { &presetButton, &addButton, &fitButton, &initButton, &themeButton })
+    for (auto* b : { &presetButton, &addButton, &fitButton, &initButton, &themeButton, &randomButton })
     {
         addAndMakeVisible (b);
         b->setColour (juce::TextButton::buttonColourId, theme::col::panelTop);
@@ -85,9 +85,16 @@ LoomEditor::LoomEditor (LoomAudioProcessor& p)
     fitButton.setTooltip (juce::String::fromUTF8 ("\xe5\x85\xa8\xe8\xa7\x88\xe6\x95\xb4\xe5\xbc\xa0 patch"));
     initButton.setTooltip (juce::String::fromUTF8 ("\xe6\x81\xa2\xe5\xa4\x8d\xe9\xbb\x98\xe8\xae\xa4\xe9\x9f\xb3\xe5\xba\x8f\xe5\x99\xa8\xe9\x9f\xb3\xe8\x89\xb2"));
     themeButton.setTooltip (juce::String::fromUTF8 ("\xe6\x89\x81\xe5\xb9\xb3 / \xe7\x99\xbd\xe5\xa4\xa9 / \xe6\x8b\x9f\xe7\x89\xa9"));
+    randomButton.setTooltip (juce::String::fromUTF8 ("\xe9\x9a\x8f\xe6\x9c\xba\xe7\x94\x9f\xe6\x88\x90\xe4\xb8\x80\xe5\xa5\x97\xe5\xa3\xb0\xe9\x9f\xb3"));
 
     presetButton.onClick = [this] { showPresetMenu(); };
     themeButton.onClick  = [this] { showThemeMenu(); };
+    randomButton.onClick = [this]
+    {
+        canvas.loadPatch (makeRandomPatch (juce::Random::getSystemRandom().nextInt()), true);
+        canvas.fitView();
+        updateStats();
+    };
     addButton.onClick    = [this] { canvas.openAddMenu(); };
     fitButton.onClick    = [this] { canvas.fitView(); };
     initButton.onClick   = [this]
@@ -182,7 +189,7 @@ void LoomEditor::paint (juce::Graphics& g)
     g.drawText (juce::String::fromUTF8 ("\xe5\x8f\xb3\xe9\x94\xae\xef\xbc\x9a\xe6\xb7\xbb\xe5\x8a\xa0 / \xe7\xbc\x96\xe8\xbe\x91      \xe6\x8b\x96\xe6\x8b\xbd\xe6\x8f\x92\xe5\xad\x94\xef\xbc\x9a\xe6\x8e\xa5\xe7\xba\xbf      \xe6\xbb\x9a\xe8\xbd\xae\xef\xbc\x9a\xe7\xbc\xa9\xe6\x94\xbe      Shift+\xe6\x8b\x96\xe6\x8b\xbd\xe6\x97\x8b\xe9\x92\xae\xef\xbc\x9a\xe7\xb2\xbe\xe8\xb0\x83"),
                 footer.reduced (14.0f, 0.0f), juce::Justification::centredLeft, false);
 
-    g.drawText ("LOOM v1.0.2  ·  SEATER SATURN", footer.reduced (14.0f, 0.0f),
+    g.drawText ("LOOM v1.0.3  ·  SEATER SATURN", footer.reduced (14.0f, 0.0f),
                 juce::Justification::centredRight, false);
 }
 
@@ -192,10 +199,12 @@ void LoomEditor::resized()
     area.removeFromTop (kHeaderHeight);
 
     auto header = getLocalBounds().removeFromTop (kHeaderHeight);
-    auto buttons = header.removeFromRight (470).reduced (12, 11);
+    auto buttons = header.removeFromRight (560).reduced (12, 11);
     initButton.setBounds (buttons.removeFromRight (56));
     buttons.removeFromRight (8);
     fitButton.setBounds (buttons.removeFromRight (46));
+    buttons.removeFromRight (8);
+    randomButton.setBounds (buttons.removeFromRight (56));
     buttons.removeFromRight (8);
     themeButton.setBounds (buttons.removeFromRight (60));
     buttons.removeFromRight (8);
@@ -298,7 +307,7 @@ void LoomEditor::applyStyle (theme::Style s, bool persist)
     if (auto* l = dynamic_cast<LoomLookAndFeel*> (lnf.get()))
         l->refresh();
 
-    for (auto* b : { &presetButton, &addButton, &fitButton, &initButton, &themeButton })
+    for (auto* b : { &presetButton, &addButton, &fitButton, &initButton, &themeButton, &randomButton })
     {
         b->setColour (juce::TextButton::buttonColourId, theme::col::panelTop);
         b->setColour (juce::TextButton::textColourOffId, theme::col::text);

@@ -11,11 +11,11 @@ patch bay 里流动。没有预设信号链，只有振荡器、发生器、音�
 - 插件格式：VST3（64-bit）+ 独立运行版
 - 宿主：Ableton Live / Bitwig / Cubase / Reaper / Studio One 等支持 VST3 的 DAW
 - 平台：Windows x64（源码同时兼容 macOS，见构建说明）
-- 版本：v1.0.0
+- 版本：v1.0.3
 - 作者：Seater Saturn
 
 **下载**：[Releases](https://github.com/SeatrrrSaturn/Loom/releases) 里有 `Loom-Modular-Setup.exe`
-（带卸载项、自动装进系统 VST3 目录）和免安装的 `Loom-Modular-1.0.0-win64.zip`。
+（带卸载项、自动装进系统 VST3 目录）和免安装的 `Loom-Modular-1.0.3-win64.zip`。
 
 ---
 
@@ -58,6 +58,17 @@ patch bay 里流动。没有预设信号链，只有振荡器、发生器、音�
 | 右键模块 | 重置参数 / 删除模块 |
 
 所有连线都允许“输出 → 输入”的任意组合，包括自反馈和环路（见下文的 1-sample 反馈规则）。
+
+顶栏按钮：
+
+| 按钮 | 结果 |
+| --- | --- |
+| 预设 | 5 个内置 patch（含 32 模块全铺开的 全模块），以及你自己保存的 `.loompatch`，最后一项是 保存预设… |
+| 随机 | 现场生成一套随机音色（振荡器 / 滤波器 / 时钟 / 包络参数随机，接线固定），点一下立刻能响 |
+| 主题 | 扁平 / 白天 / 拟物 三套配色，选择会记在 `%APPDATA%\Loom Modular\theme.txt` |
+| 全览 | 缩放到刚好装下整张 patch |
+| 复位 | 回到 Init patch |
+
 
 ## 模块总览
 
@@ -146,6 +157,10 @@ patch bay 里流动。没有预设信号链，只有振荡器、发生器、音�
 | Acid Line | 高共振 LADDER + 快包络 + 反馈延迟 |
 | Drone Fold | WT OSC → WAVEFOLDER → SVF → REVERB，LFO 慢速扫折叠量 |
 | Chaos Ring | RANDOM/S&H 调制 VCO，NOISE 与振荡器做 RING MOD，SCOPE 观察 |
+| 全模块 / All 32 | 32 个模块全部铺开、140 个插孔全部插满（72 根线），用来一次看完整张图的接线全貌 |
+
+预设菜单里还会列出 `%APPDATA%\Loom Modular\Presets\` 下的自定义预设；点 保存预设… 会弹系统保存框，
+存成 `.loompatch`（XML），下次开插件就能直接加载。随机按钮不落盘，每次点击都是一套新音色。
 
 ## 架构
 

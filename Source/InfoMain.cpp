@@ -226,5 +226,39 @@ int main (int argc, char** argv)
                   << " rms=" << rms << " nan=" << nan << "\n";
     }
 
+    // random voices must actually make sound
+    int silent = 0;
+    for (int t = 0; t < 10; ++t)
+    {
+        LoomEngine engine;
+        engine.prepare (48000.0);
+        engine.setPatch (makeRandomPatch (t * 7919 + 13));
+
+        constexpr int kBlock = 512;
+        std::vector<float> left ((size_t) kBlock), right ((size_t) kBlock);
+        juce::MidiBuffer midi;
+
+        double sumSq = 0.0, peak = 0.0;
+        int nan = 0, finite = 0;
+
+        for (int b = 0; b < 2 * 48000 / kBlock; ++b)
+        {
+            engine.process (left.data(), right.data(), kBlock, midi);
+            for (int i = 0; i < kBlock; ++i)
+            {
+                const float v = left[(size_t) i];
+                if (! std::isfinite (v)) { ++nan; continue; }
+                ++finite;
+                sumSq += (double) v * v;
+                peak = std::max (peak, (double) std::abs (v));
+            }
+        }
+
+        const double rms = finite > 0 ? std::sqrt (sumSq / finite) : 0.0;
+        if (rms < 0.002 || nan > 0) ++silent;
+        std::cout << "random[" << t << "] peak=" << peak << " rms=" << rms << " nan=" << nan << "\n";
+    }
+    std::cout << "random-fail=" << silent << "\n";
+
     return 0;
 }

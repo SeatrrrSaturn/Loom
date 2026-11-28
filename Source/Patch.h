@@ -89,6 +89,9 @@ PatchSpec makeChaosPatch();
 // Showcase patch: one instance of every registered module, laid out on a grid
 // sized to the real card widths, with every input patched and every output used.
 PatchSpec makeAllModulesPatch (float* outWidth = nullptr, float* outHeight = nullptr);
+
+// Random but playable voice: osc → filter → vca → output, wide parameter spread
+PatchSpec makeRandomPatch (int seed);
 PatchSpec makePreset (int index);
 juce::StringArray presetNames();
 

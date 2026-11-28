@@ -9,7 +9,7 @@ SetCompressorDictSize 32
 !include "x64.nsh"
 
 !define APPNAME      "Loom Modular"
-!define APPVERSION   "1.0.2"
+!define APPVERSION   "1.0.3"
 !define PUBLISHER    "Seater Saturn"
 !define BUNDLE       "Loom Modular.vst3"
 !define STAGEDIR     "D:\work\Loom\build\Loom_artefacts\Release"
@@ -27,7 +27,7 @@ ShowInstDetails show
 ShowUninstDetails show
 XPStyle on
 
-VIProductVersion "1.0.2.0"
+VIProductVersion "1.0.3.0"
 VIAddVersionKey /LANG=1033 "ProductName"     "${APPNAME}"
 VIAddVersionKey /LANG=1033 "CompanyName"     "${PUBLISHER}"
 VIAddVersionKey /LANG=1033 "FileDescription" "${APPNAME} ${APPVERSION} Setup"

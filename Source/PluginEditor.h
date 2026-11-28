@@ -39,6 +39,7 @@ private:
     juce::TextButton fitButton    { juce::String::fromUTF8 ("\xe5\x85\xa8\xe8\xa7\x88") };
     juce::TextButton initButton   { juce::String::fromUTF8 ("\xe5\xa4\x8d\xe4\xbd\x8d") };
     juce::TextButton themeButton  { juce::String::fromUTF8 ("\xe4\xb8\xbb\xe9\xa2\x98") };
+    juce::TextButton randomButton { juce::String::fromUTF8 ("\xe9\x9a\x8f\xe6\x9c\xba") };
 
     std::unique_ptr<juce::LookAndFeel_V4> lnf;
     std::unique_ptr<juce::FileChooser> presetChooser;

@@ -337,6 +337,124 @@ PatchSpec makeAllModulesPatch (float* outWidth, float* outHeight)
     return spec;
 }
 
+PatchSpec makeRandomPatch (int seed)
+{
+    juce::Random rng (seed);
+
+    PatchSpec p;
+
+    auto addModule = [&] (const char* type, int col, int row, float biasMin, float biasMax) -> int
+    {
+        const auto* d = Registry::find (type);
+        if (d == nullptr)
+            return 0;
+
+        PatchModule m;
+        m.id = p.nextFreeId();
+        m.type = type;
+        m.x = 30.0f + (float) col * 240.0f;
+        m.y = 30.0f + (float) row * 250.0f;
+
+        for (size_t i = 0; i < d->params.size() && i < kMaxParams; ++i)
+        {
+            const ParamSpec& s = d->params[i];
+            const float t = biasMin + (biasMax - biasMin) * rng.nextFloat();
+
+            if (s.steps > 1)
+                m.params[i] = s.min + std::round (t * (float) (s.steps - 1)) * (s.max - s.min) / (float) (s.steps - 1);
+            else if (s.skew > 0.0f && s.min > 0.0f)
+                m.params[i] = s.min * std::pow (s.max / s.min, t);
+            else
+                m.params[i] = s.min + (s.max - s.min) * t;
+        }
+
+        p.modules.push_back (m);
+        return m.id;
+    };
+
+    const char* oscTypes[] { "vco", "wt", "fmop" };
+    const char* filterTypes[] { "svf", "ladder" };
+
+    const auto osc    = addModule (oscTypes[rng.nextInt (3)], 0, 0, 0.3f, 0.8f);
+    const auto filter = addModule (filterTypes[rng.nextInt (2)], 1, 0, 0.25f, 0.8f);
+    const auto vca    = addModule ("vca", 2, 0, 0.5f, 0.95f);
+    const auto out    = addModule ("out", 3, 0, 0.7f, 0.95f);
+    const auto env    = addModule ("env", 0, 1, 0.3f, 0.8f);
+    const auto lfo    = addModule ("lfo", 1, 1, 0.15f, 0.6f);
+    const auto clock  = addModule ("clock", 2, 1, 0.3f, 0.9f);
+
+    if (osc == 0 || filter == 0 || vca == 0 || out == 0)
+        return makeInitPatch();
+
+    // osc out 0 exists on every oscillator type (Sine / WT Out / FM Out)
+    p.cables.push_back ({ osc, 0, filter, 0 });
+    p.cables.push_back ({ filter, 0, vca, 0 });
+    p.cables.push_back ({ vca, 0, out, 0 });
+    p.cables.push_back ({ vca, 0, out, 1 });
+
+    if (env != 0) p.cables.push_back ({ env, 0, vca, 1 });
+    if (lfo != 0) p.cables.push_back ({ lfo, 0, filter, 1 });
+
+    // the envelope needs a gate, otherwise the VCA stays shut and nothing sounds
+    if (env != 0 && clock != 0)
+    {
+        p.cables.push_back ({ clock, 0, env, 0 });
+        p.cables.push_back ({ clock, 0, env, 1 });
+    }
+
+    // keep the voice audible: the clock must run at a usable rate, the envelope
+    // must open, and neither the VCA nor the output may sit near zero
+    auto setParam = [&] (const char* type, int id, const char* name, float v)
+    {
+        if (id == 0) return;
+        const auto* d = Registry::find (type);
+        if (d == nullptr) return;
+
+        for (auto& mod : p.modules)
+        {
+            if (mod.id != id || mod.type != juce::String (type)) continue;
+            for (size_t i = 0; i < d->params.size() && i < kMaxParams; ++i)
+                if (juce::String (d->params[i].name).equalsIgnoreCase (name))
+                    mod.params[i] = juce::jlimit (d->params[i].min, d->params[i].max, v);
+        }
+    };
+
+    setParam ("clock", clock, "Run", 1.0f);
+    setParam ("clock", clock, "Rate", 2.0f + 9.0f * rng.nextFloat());
+    setParam ("clock", clock, "Width", 0.2f + 0.25f * rng.nextFloat());
+
+    setParam ("env", env, "Attack", 0.002f + 0.03f * rng.nextFloat());
+    setParam ("env", env, "Decay", 0.08f + 0.45f * rng.nextFloat());
+    setParam ("env", env, "Sustain", 0.15f + 0.6f * rng.nextFloat());
+    setParam ("env", env, "Release", 0.1f + 0.5f * rng.nextFloat());
+
+    setParam ("vca", vca, "Level", 0.7f + 0.2f * rng.nextFloat());
+    setParam ("out", out, "Master", 0.4f + 0.2f * rng.nextFloat());
+
+    // a sane filter setting: audible cutoff, modest resonance (no self-osc spikes)
+    const juce::String ftype (filterTypes[0]);
+    juce::ignoreUnused (ftype);
+    for (auto& mod : p.modules)
+    {
+        if (mod.id != filter) continue;
+        if (mod.type == "svf" || mod.type == "ladder")
+        {
+            const auto* d = Registry::find (mod.type.toRawUTF8());
+            if (d == nullptr) continue;
+            const float cutoff = 150.0f * std::pow (20.0f, rng.nextFloat());
+            const float res    = 0.05f + 0.2f * rng.nextFloat();
+            for (size_t i = 0; i < d->params.size() && i < kMaxParams; ++i)
+            {
+                const juce::String pname (d->params[i].name);
+                if (pname == "Cutoff") mod.params[i] = cutoff;
+                else if (pname == "Res") mod.params[i] = res;
+            }
+        }
+    }
+
+    return p;
+}
+
 juce::StringArray presetNames()
 {
     juce::StringArray names;

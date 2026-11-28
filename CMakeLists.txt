@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(Loom VERSION 1.0.2 LANGUAGES C CXX)
+project(Loom VERSION 1.0.3 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -72,6 +72,7 @@ juce_add_plugin(Loom
     BUNDLE_ID                 "com.seatersaturn.loom"
     PLUGIN_MANUFACTURER_CODE  "SSat"
     PLUGIN_CODE               "Loom"
+    VERSION                   1.0.3
     PRODUCT_NAME              "Loom Modular"
     PLUGIN_NAME               "Loom Modular"
     FORMATS                   VST3 Standalone

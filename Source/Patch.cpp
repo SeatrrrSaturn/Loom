@@ -190,6 +190,153 @@ PatchSpec makeChaosPatch()
     return p;
 }
 
+PatchSpec makeAllModulesPatch (float* outWidth, float* outHeight)
+{
+    PatchSpec spec;
+    const auto& mods = Registry::modules();
+
+    constexpr int cols = 8;
+    constexpr float gapX = 26.0f, gapY = 34.0f, margin = 24.0f;
+
+    struct Box { float w = 0.0f, h = 0.0f; };
+    std::vector<Box> boxes (mods.size());
+
+    for (size_t m = 0; m < mods.size(); ++m)
+    {
+        const auto& d = mods[m];
+        const int params = (int) d.params.size();
+        const int pcols = params > 6 ? 4 : 3;
+        const int prows = params == 0 ? 0 : (params + pcols - 1) / pcols;
+        const int maxJacks = juce::jmax ((int) d.ins.size(), (int) d.outs.size());
+
+        float w = juce::jmax (148.0f, 24.0f + (float) maxJacks * 26.0f);
+        w = juce::jmax (w, 20.0f + (float) pcols * 46.0f);
+
+        const float jackH  = maxJacks > 0 ? 40.0f : 6.0f;
+        const float paramH = prows == 0 ? 8.0f : (float) prows * 50.0f + 6.0f;
+
+        boxes[m] = { w, 26.0f + jackH + paramH + jackH };
+    }
+
+    float colX[cols] = {};
+    float cx = margin;
+    for (int c = 0; c < cols; ++c)
+    {
+        colX[c] = cx;
+        float maxW = 0.0f;
+        for (size_t m = (size_t) c; m < boxes.size(); m += (size_t) cols)
+            maxW = juce::jmax (maxW, boxes[m].w);
+        cx += maxW + gapX;
+    }
+
+    std::vector<float> rowY;
+    float ry = margin;
+    for (size_t start = 0; start < boxes.size(); start += (size_t) cols)
+    {
+        rowY.push_back (ry);
+        float maxH = 0.0f;
+        for (size_t m = start; m < boxes.size() && m < start + (size_t) cols; ++m)
+            maxH = juce::jmax (maxH, boxes[m].h);
+        ry += maxH + gapY;
+    }
+
+    struct JackSpot { int moduleId = 0, port = 0; float cx = 0.0f, cy = 0.0f; };
+    std::vector<JackSpot> ins, outs;
+
+    for (size_t m = 0; m < mods.size(); ++m)
+    {
+        const auto& d = mods[m];
+        PatchModule pm;
+        pm.id = spec.nextFreeId();
+        pm.type = d.id;
+        for (int i = 0; i < (int) d.params.size() && i < kMaxParams; ++i)
+            pm.params[(size_t) i] = d.params[(size_t) i].def;
+
+        const int col = (int) m % cols;
+        const int row = (int) m / cols;
+        const float w = boxes[m].w;
+        const float h = boxes[m].h;
+        const float x = colX[col];
+        const float y = rowY[(size_t) row];
+
+        pm.x = x;
+        pm.y = y;
+        spec.modules.push_back (pm);
+
+        for (int i = 0; i < (int) d.ins.size(); ++i)
+        {
+            const float slot = (w - 16.0f) / (float) d.ins.size();
+            ins.push_back ({ pm.id, i, x + 8.0f + slot * ((float) i + 0.5f), y + 42.0f });
+        }
+        for (int i = 0; i < (int) d.outs.size(); ++i)
+        {
+            const float slot = (w - 16.0f) / (float) d.outs.size();
+            outs.push_back ({ pm.id, i, x + 8.0f + slot * ((float) i + 0.5f), y + h - 24.0f });
+        }
+    }
+
+    std::vector<bool> used (outs.size(), false);
+
+    for (const auto& in : ins)
+    {
+        int best = -1;
+        float bestDist = 1.0e12f;
+
+        for (size_t k = 0; k < outs.size(); ++k)
+        {
+            if (used[k] || outs[k].moduleId == in.moduleId) continue;
+            const float dx = outs[k].cx - in.cx, dy = outs[k].cy - in.cy;
+            const float d2 = dx * dx + dy * dy;
+            if (d2 < bestDist) { bestDist = d2; best = (int) k; }
+        }
+
+        if (best < 0)
+            continue;
+
+        used[(size_t) best] = true;
+        spec.cables.push_back ({ outs[(size_t) best].moduleId, outs[(size_t) best].port, in.moduleId, in.port });
+    }
+
+    // every jack gets a cable: reuse the nearest input for the leftover outputs
+    for (size_t k = 0; k < outs.size(); ++k)
+    {
+        if (used[k] || ins.empty()) continue;
+
+        int best = 0;
+        float bestDist = 1.0e12f;
+        for (size_t i = 0; i < ins.size(); ++i)
+        {
+            if (ins[i].moduleId == outs[k].moduleId) continue;
+            const float dx = ins[i].cx - outs[k].cx, dy = ins[i].cy - outs[k].cy;
+            const float d2 = dx * dx + dy * dy;
+            if (d2 < bestDist) { bestDist = d2; best = (int) i; }
+        }
+
+        spec.cables.push_back ({ outs[k].moduleId, outs[k].port, ins[(size_t) best].moduleId, ins[(size_t) best].port });
+    }
+
+    // the scope should show something: feed it from an oscillator
+    int vcoId = 0;
+    for (const auto& pm : spec.modules)
+        if (pm.type == "vco" && vcoId == 0)
+            vcoId = pm.id;
+
+    if (vcoId != 0)
+        for (const auto& pm : spec.modules)
+            if (pm.type == "scope")
+                for (auto& c : spec.cables)
+                    if (c.dstId == pm.id)
+                    {
+                        c.srcId = vcoId;
+                        c.srcPort = 0;
+                    }
+
+    if (outWidth  != nullptr) *outWidth  = cx - gapX + margin;
+    if (outHeight != nullptr) *outHeight = ry - gapY + margin;
+
+    return spec;
+}
+
 juce::StringArray presetNames()
 {
     juce::StringArray names;
@@ -197,6 +344,7 @@ juce::StringArray presetNames()
     names.add ("Acid Line");
     names.add ("Drone Fold");
     names.add ("Chaos Ring");
+    names.add (juce::String::fromUTF8 ("\xe5\x85\xa8\xe6\xa8\xa1\xe5\x9d\x97") + " / All 32");
     return names;
 }
 
@@ -207,6 +355,7 @@ PatchSpec makePreset (int index)
         case 1:  return makeAcidPatch();
         case 2:  return makeDronePatch();
         case 3:  return makeChaosPatch();
+        case 4:  return makeAllModulesPatch();
         default: return makeInitPatch();
     }
 }

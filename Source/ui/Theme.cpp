@@ -1,7 +1,111 @@
-﻿#include "Theme.h"
+#include "Theme.h"
 
 namespace loom::theme
 {
+
+namespace
+{
+Style currentStyle = Style::Flat;
+
+juce::File styleFile()
+{
+    auto dir = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
+                   .getChildFile ("Loom Modular");
+    return dir.getChildFile ("theme.txt");
+}
+}
+
+Style style()          { return currentStyle; }
+bool  isLight()        { return currentStyle == Style::Light; }
+bool  isSkeuo()        { return currentStyle == Style::Skeuo; }
+
+juce::String styleName (Style s)
+{
+    switch (s)
+    {
+        case Style::Flat:  return juce::String::fromUTF8 ("\xe6\x89\x81\xe5\xb9\xb3");
+        case Style::Light: return juce::String::fromUTF8 ("\xe7\x99\xbd\xe5\xa4\xa9");
+        case Style::Skeuo: return juce::String::fromUTF8 ("\xe6\x8b\x9f\xe7\x89\xa9");
+    }
+    return {};
+}
+
+void setStyle (Style newStyle, bool persist)
+{
+    currentStyle = newStyle;
+
+    switch (newStyle)
+    {
+        case Style::Flat:
+            col::bg         = juce::Colour (0xff0b0d10);
+            col::bgGrid     = juce::Colour (0xff14171b);
+            col::panel      = juce::Colour (0xff171a1f);
+            col::panelTop   = juce::Colour (0xff1e2229);
+            col::panelDeep  = juce::Colour (0xff101317);
+            col::line       = juce::Colour (0xff2c333b);
+            col::lineBright = juce::Colour (0xff454e5a);
+            col::text       = juce::Colour (0xffc6cdd7);
+            col::textDim    = juce::Colour (0xff7d8795);
+            col::textFaint  = juce::Colour (0xff555e6a);
+            col::accent     = juce::Colour (0xffe2a868);
+            col::audio      = juce::Colour (0xff56c6b3);
+            col::cv         = juce::Colour (0xffdda85c);
+            col::gate       = juce::Colour (0xffe06c60);
+            col::trigger    = juce::Colour (0xff9c7ce2);
+            break;
+
+        case Style::Light:
+            col::bg         = juce::Colour (0xffe8ecf1);
+            col::bgGrid     = juce::Colour (0xffdbe1e8);
+            col::panel      = juce::Colour (0xfffbfcfd);
+            col::panelTop   = juce::Colour (0xffeef2f6);
+            col::panelDeep  = juce::Colour (0xffe3e8ee);
+            col::line       = juce::Colour (0xffc8d0da);
+            col::lineBright = juce::Colour (0xffa9b3bf);
+            col::text       = juce::Colour (0xff2b313a);
+            col::textDim    = juce::Colour (0xff5f6975);
+            col::textFaint  = juce::Colour (0xff8d96a2);
+            col::accent     = juce::Colour (0xffb9701f);
+            col::audio      = juce::Colour (0xff128778);
+            col::cv         = juce::Colour (0xff9a6a18);
+            col::gate       = juce::Colour (0xffbf4a3b);
+            col::trigger    = juce::Colour (0xff6b4cb0);
+            break;
+
+        case Style::Skeuo:
+            col::bg         = juce::Colour (0xff0e1013);
+            col::bgGrid     = juce::Colour (0xff2b2f34);
+            col::panel      = juce::Colour (0xff2e3238);
+            col::panelTop   = juce::Colour (0xff4a5058);
+            col::panelDeep  = juce::Colour (0xff16181b);
+            col::line       = juce::Colour (0xff585f68);
+            col::lineBright = juce::Colour (0xff79818b);
+            col::text       = juce::Colour (0xffefe9d8);
+            col::textDim    = juce::Colour (0xffb3ac9d);
+            col::textFaint  = juce::Colour (0xff827c6f);
+            col::accent     = juce::Colour (0xffe0b46c);
+            col::audio      = juce::Colour (0xff74dcc8);
+            col::cv         = juce::Colour (0xffdcaa63);
+            col::gate       = juce::Colour (0xffdc7a66);
+            col::trigger    = juce::Colour (0xffb094e8);
+            break;
+    }
+
+    if (! persist)
+        return;
+
+    styleFile().getParentDirectory().createDirectory();
+    styleFile().replaceWithText (juce::String ((int) newStyle));
+}
+
+Style loadSavedStyle()
+{
+    const auto text = styleFile().loadFileAsString().trim();
+    const int v = text.getIntValue();
+    if (v >= 0 && v <= 2)
+        currentStyle = (Style) v;
+    return currentStyle;
+}
 
 juce::Colour forPort (PortKind kind)
 {
@@ -161,17 +265,52 @@ void drawKnob (juce::Graphics& g,
     const float innerR     = radius - 7.0f;
 
     // body
-    g.setColour (col::panelDeep);
-    g.fillEllipse (juce::Rectangle<float> (centre.x - innerR, centre.y - innerR, innerR * 2.0f, innerR * 2.0f));
+    if (isSkeuo())
+    {
+        // cast shadow, brushed metal face, top specular highlight
+        g.setColour (juce::Colours::black.withAlpha (0.55f));
+        g.fillEllipse (juce::Rectangle<float> (centre.x - innerR + 1.5f, centre.y - innerR + 2.5f,
+                                               innerR * 2.0f, innerR * 2.0f));
 
-    g.setColour (col::line);
-    g.drawEllipse (juce::Rectangle<float> (centre.x - innerR, centre.y - innerR, innerR * 2.0f, innerR * 2.0f), 1.0f);
+        const juce::Rectangle<float> face (centre.x - innerR, centre.y - innerR, innerR * 2.0f, innerR * 2.0f);
+        juce::ColourGradient grad (col::lineBright.brighter (0.35f), centre.x, face.getY(),
+                                   col::panelDeep.darker (0.2f), centre.x, face.getBottom(), false);
+        grad.addColour (0.55, col::panel.withAlpha (0.95f));
+        g.setGradientFill (grad);
+        g.fillEllipse (face);
+
+        g.setColour (juce::Colours::white.withAlpha (0.55f));
+        g.drawEllipse (face.reduced (1.0f), 1.0f);
+        g.setColour (juce::Colours::black.withAlpha (0.45f));
+        g.drawEllipse (face, 1.2f);
+
+        g.setColour (juce::Colours::white.withAlpha (0.16f));
+        g.fillEllipse (face.reduced (innerR * 0.55f).withTrimmedBottom (innerR * 0.9f));
+    }
+    else
+    {
+        const auto body  = isLight() ? col::line.darker (0.10f) : col::panelDeep;
+        const auto rim   = isLight() ? col::lineBright.darker (0.15f) : col::line;
+
+        g.setColour (body);
+        g.fillEllipse (juce::Rectangle<float> (centre.x - innerR, centre.y - innerR, innerR * 2.0f, innerR * 2.0f));
+
+        g.setColour (rim);
+        g.drawEllipse (juce::Rectangle<float> (centre.x - innerR, centre.y - innerR, innerR * 2.0f, innerR * 2.0f), 1.0f);
+
+        if (isLight())
+        {
+            g.setColour (juce::Colours::white.withAlpha (0.55f));
+            g.drawEllipse (juce::Rectangle<float> (centre.x - innerR + 1.0f, centre.y - innerR + 1.0f,
+                                                   innerR * 2.0f - 2.0f, innerR * 2.0f - 2.0f), 1.0f);
+        }
+    }
 
     // track
     juce::Path track;
     track.addCentredArc (centre.x, centre.y, radius - 2.0f, radius - 2.0f, 0.0f,
                          startAngle, startAngle + sweep, true);
-    g.setColour (col::line);
+    g.setColour (isLight() ? col::lineBright : col::line);
     g.strokePath (track, juce::PathStrokeType (2.0f));
 
     // value arc

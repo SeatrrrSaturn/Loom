@@ -1,4 +1,4 @@
-﻿#include "PluginEditor.h"
+#include "PluginEditor.h"
 
 namespace loom
 {
@@ -9,7 +9,9 @@ namespace
 class LoomLookAndFeel : public juce::LookAndFeel_V4
 {
 public:
-    LoomLookAndFeel()
+    LoomLookAndFeel() { refresh(); }
+
+    void refresh()
     {
         setColour (juce::TextButton::buttonColourId, theme::col::panelTop);
         setColour (juce::TextButton::buttonOnColourId, theme::col::accent);
@@ -64,12 +66,14 @@ constexpr int kFooterHeight = 22;
 LoomEditor::LoomEditor (LoomAudioProcessor& p)
     : juce::AudioProcessorEditor (&p), proc (p), canvas (p)
 {
+    theme::loadSavedStyle();
+
     lnf = std::make_unique<LoomLookAndFeel>();
     setLookAndFeel (lnf.get());
 
     addAndMakeVisible (canvas);
 
-    for (auto* b : { &presetButton, &addButton, &fitButton, &initButton })
+    for (auto* b : { &presetButton, &addButton, &fitButton, &initButton, &themeButton })
     {
         addAndMakeVisible (b);
         b->setColour (juce::TextButton::buttonColourId, theme::col::panelTop);
@@ -80,8 +84,10 @@ LoomEditor::LoomEditor (LoomAudioProcessor& p)
     addButton.setTooltip (juce::String::fromUTF8 ("\xe5\xbe\x80 patch \xe9\x87\x8c\xe6\xb7\xbb\xe5\x8a\xa0\xe6\xa8\xa1\xe5\x9d\x97"));
     fitButton.setTooltip (juce::String::fromUTF8 ("\xe5\x85\xa8\xe8\xa7\x88\xe6\x95\xb4\xe5\xbc\xa0 patch"));
     initButton.setTooltip (juce::String::fromUTF8 ("\xe6\x81\xa2\xe5\xa4\x8d\xe9\xbb\x98\xe8\xae\xa4\xe9\x9f\xb3\xe5\xba\x8f\xe5\x99\xa8\xe9\x9f\xb3\xe8\x89\xb2"));
+    themeButton.setTooltip (juce::String::fromUTF8 ("\xe6\x89\x81\xe5\xb9\xb3 / \xe7\x99\xbd\xe5\xa4\xa9 / \xe6\x8b\x9f\xe7\x89\xa9"));
 
     presetButton.onClick = [this] { showPresetMenu(); };
+    themeButton.onClick  = [this] { showThemeMenu(); };
     addButton.onClick    = [this] { canvas.openAddMenu(); };
     fitButton.onClick    = [this] { canvas.fitView(); };
     initButton.onClick   = [this]
@@ -176,7 +182,7 @@ void LoomEditor::paint (juce::Graphics& g)
     g.drawText (juce::String::fromUTF8 ("\xe5\x8f\xb3\xe9\x94\xae\xef\xbc\x9a\xe6\xb7\xbb\xe5\x8a\xa0 / \xe7\xbc\x96\xe8\xbe\x91      \xe6\x8b\x96\xe6\x8b\xbd\xe6\x8f\x92\xe5\xad\x94\xef\xbc\x9a\xe6\x8e\xa5\xe7\xba\xbf      \xe6\xbb\x9a\xe8\xbd\xae\xef\xbc\x9a\xe7\xbc\xa9\xe6\x94\xbe      Shift+\xe6\x8b\x96\xe6\x8b\xbd\xe6\x97\x8b\xe9\x92\xae\xef\xbc\x9a\xe7\xb2\xbe\xe8\xb0\x83"),
                 footer.reduced (14.0f, 0.0f), juce::Justification::centredLeft, false);
 
-    g.drawText ("LOOM v1.0.0  ·  SEATER SATURN", footer.reduced (14.0f, 0.0f),
+    g.drawText ("LOOM v1.0.2  ·  SEATER SATURN", footer.reduced (14.0f, 0.0f),
                 juce::Justification::centredRight, false);
 }
 
@@ -186,10 +192,12 @@ void LoomEditor::resized()
     area.removeFromTop (kHeaderHeight);
 
     auto header = getLocalBounds().removeFromTop (kHeaderHeight);
-    auto buttons = header.removeFromRight (400).reduced (12, 11);
+    auto buttons = header.removeFromRight (470).reduced (12, 11);
     initButton.setBounds (buttons.removeFromRight (56));
     buttons.removeFromRight (8);
     fitButton.setBounds (buttons.removeFromRight (46));
+    buttons.removeFromRight (8);
+    themeButton.setBounds (buttons.removeFromRight (60));
     buttons.removeFromRight (8);
     addButton.setBounds (buttons.removeFromRight (104));
     buttons.removeFromRight (8);
@@ -214,14 +222,109 @@ void LoomEditor::showPresetMenu()
     for (int i = 0; i < names.size(); ++i)
         menu.addItem (i + 1, names[i]);
 
+    menu.addSeparator();
+
+    const auto userNames = userPresetNames();
+    if (userNames.isEmpty())
+    {
+        menu.addItem (1000, juce::String::fromUTF8 ("\xe8\xbf\x98\xe6\xb2\xa1\xe6\x9c\x89\xe4\xbf\x9d\xe5\xad\x98\xe8\xbf\x87\xe9\xa2\x84\xe8\xae\xbe"), false, false);
+    }
+    else
+    {
+        for (int i = 0; i < userNames.size(); ++i)
+            menu.addItem (1001 + i, userNames[i]);
+    }
+
+    menu.addSeparator();
+    menu.addItem (900, juce::String::fromUTF8 ("\xe4\xbf\x9d\xe5\xad\x98\xe9\xa2\x84\xe8\xae\xbe\xe2\x80\xa6"));
+
     auto sp = juce::Component::SafePointer<LoomEditor> (this);
+    auto userList = userNames;
+
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&presetButton),
-                        [sp] (int result)
+                        [sp, userList] (int result)
                         {
                             if (sp == nullptr || result <= 0) return;
+
+                            if (result == 900) { sp->savePresetDialog(); return; }
+                            if (result >= 1001)
+                            {
+                                const auto name = userList[result - 1001];
+                                PatchSpec spec;
+                                if (loadUserPreset (name, spec))
+                                {
+                                    sp->canvas.loadPatch (spec, true);
+                                    sp->canvas.fitView();
+                                    sp->updateStats();
+                                }
+                                return;
+                            }
+
                             sp->canvas.loadPatch (makePreset (result - 1), true);
                             sp->canvas.fitView();
                             sp->updateStats();
+                        });
+}
+
+void LoomEditor::savePresetDialog()
+{
+    auto folder = userPresetFolder();
+    const auto suggestion = folder.getChildFile (juce::String ("Patch ") + juce::String (userPresetNames().size() + 1) + ".loompatch");
+
+    presetChooser = std::make_unique<juce::FileChooser> (
+        juce::String::fromUTF8 ("\xe4\xbf\x9d\xe5\xad\x98\xe9\xa2\x84\xe8\xae\xbe"),
+        suggestion, "*.loompatch", true, false, this);
+
+    auto sp = juce::Component::SafePointer<LoomEditor> (this);
+    presetChooser->launchAsync (juce::FileBrowserComponent::saveMode
+                                | juce::FileBrowserComponent::canSelectFiles
+                                | juce::FileBrowserComponent::warnAboutOverwriting,
+                                [sp] (const juce::FileChooser& fc)
+                                {
+                                    if (sp == nullptr) return;
+                                    auto file = fc.getResult();
+                                    if (file == juce::File()) return;
+                                    if (file.getFileExtension().isEmpty()) file = file.withFileExtension ("loompatch");
+
+                                    if (saveUserPreset (file.getFileNameWithoutExtension(), sp->canvas.patch()))
+                                        sp->presetButton.setButtonText (file.getFileNameWithoutExtension());
+                                });
+}
+
+void LoomEditor::applyStyle (theme::Style s, bool persist)
+{
+    theme::setStyle (s, persist);
+
+    if (auto* l = dynamic_cast<LoomLookAndFeel*> (lnf.get()))
+        l->refresh();
+
+    for (auto* b : { &presetButton, &addButton, &fitButton, &initButton, &themeButton })
+    {
+        b->setColour (juce::TextButton::buttonColourId, theme::col::panelTop);
+        b->setColour (juce::TextButton::textColourOffId, theme::col::text);
+        b->repaint();
+    }
+
+    canvas.repaint();
+    repaint();
+}
+
+void LoomEditor::showThemeMenu()
+{
+    juce::PopupMenu menu;
+    const auto cur = theme::style();
+    menu.addItem (1, theme::styleName (theme::Style::Flat),  true, cur == theme::Style::Flat);
+    menu.addItem (2, theme::styleName (theme::Style::Light), true, cur == theme::Style::Light);
+    menu.addItem (3, theme::styleName (theme::Style::Skeuo), true, cur == theme::Style::Skeuo);
+
+    auto sp = juce::Component::SafePointer<LoomEditor> (this);
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&themeButton),
+                        [sp] (int result)
+                        {
+                            if (sp == nullptr || result <= 0) return;
+                            sp->applyStyle (result == 1 ? theme::Style::Flat
+                                         : result == 2 ? theme::Style::Light
+                                                       : theme::Style::Skeuo);
                         });
 }
 

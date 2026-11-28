@@ -20,6 +20,8 @@ struct JackRef
     float cx = 0.0f, cy = 0.0f;
 };
 
+int gShotStyle = -1;
+
 // Wrapper around the shared showcase patch (all 32 modules fully patched)
 loom::PatchSpec makeFullPatch (float& outW, float& outH)
 {
@@ -35,6 +37,10 @@ bool writeShot (const juce::File& out)
 
     if (ed == nullptr)
         return false;
+
+    if (gShotStyle >= 0)
+        if (auto* le = dynamic_cast<loom::LoomEditor*> (ed.get()))
+            le->applyThemeForShot ((loom::theme::Style) gShotStyle);
 
     float needW = 0.0f, needH = 0.0f;
     const auto spec = makeFullPatch (needW, needH);
@@ -147,6 +153,9 @@ int main (int argc, char** argv)
 
     if (argc >= 3 && juce::String (argv[1]) == "--shot")
     {
+        if (argc >= 4)
+            gShotStyle = juce::jlimit (0, 2, juce::String (argv[3]).getIntValue());
+
         const bool ok = writeShot (juce::File (juce::String (argv[2])));
         std::cout << "shot " << (ok ? "ok" : "failed") << " -> " << argv[2] << "\n";
         return ok ? 0 : 1;

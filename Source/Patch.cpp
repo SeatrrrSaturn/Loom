@@ -440,4 +440,45 @@ PatchSpec patchFromXml (const juce::String& text)
     return patch;
 }
 
+// ---------------------------------------------------------------------------
+// User presets on disk
+// ---------------------------------------------------------------------------
+juce::File userPresetFolder()
+{
+    auto dir = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
+                   .getChildFile ("Loom Modular")
+                   .getChildFile ("Presets");
+    dir.createDirectory();
+    return dir;
+}
+
+juce::StringArray userPresetNames()
+{
+    juce::StringArray names;
+    for (auto& f : userPresetFolder().findChildFiles (juce::File::findFiles, false, "*.loompatch"))
+        names.add (f.getFileNameWithoutExtension());
+    names.sort (true);
+    return names;
+}
+
+bool saveUserPreset (const juce::String& name, const PatchSpec& spec)
+{
+    const auto clean = name.trim().replaceCharacters ("/\\:*?\"<>|", "_________");
+    if (clean.isEmpty())
+        return false;
+
+    auto file = userPresetFolder().getChildFile (clean + ".loompatch");
+    return file.replaceWithText (patchToXml (spec));
+}
+
+bool loadUserPreset (const juce::String& name, PatchSpec& out)
+{
+    auto file = userPresetFolder().getChildFile (name + ".loompatch");
+    if (! file.existsAsFile())
+        return false;
+
+    out = patchFromXml (file.loadFileAsString());
+    return ! out.modules.empty();
+}
+
 } // namespace loom

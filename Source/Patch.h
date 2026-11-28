@@ -95,4 +95,10 @@ juce::StringArray presetNames();
 juce::String patchToXml (const PatchSpec&);
 PatchSpec  patchFromXml (const juce::String&);
 
+// User presets live in %APPDATA%/Loom Modular/Presets as .loompatch files
+juce::File userPresetFolder();
+juce::StringArray userPresetNames();
+bool saveUserPreset (const juce::String& name, const PatchSpec&);
+bool loadUserPreset (const juce::String& name, PatchSpec& out);
+
 } // namespace loom

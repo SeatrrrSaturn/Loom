@@ -253,16 +253,51 @@ void PatchCanvas::paint (juce::Graphics& g)
         const auto catColour = theme::forCategory (v.desc->category);
         const auto* d = v.desc;
 
-        g.setColour (juce::Colours::black.withAlpha (0.45f));
-        g.fillRoundedRectangle (v.bounds.translated (0.0f, 3.0f), 3.0f);
+        const bool skeuo = theme::isSkeuo();
+        const float radius = skeuo ? 6.0f : 2.5f;
 
-        g.setColour (theme::col::panel);
-        g.fillRoundedRectangle (v.bounds, 2.5f);
+        g.setColour (juce::Colours::black.withAlpha (theme::isLight() ? 0.14f : 0.45f));
+        g.fillRoundedRectangle (v.bounds.translated (0.0f, skeuo ? 4.0f : 3.0f), radius + 1.0f);
+
+        if (skeuo)
+        {
+            // vertical brushed-metal face with a bright top bevel and dark bottom lip
+            juce::ColourGradient face (theme::col::panelTop, v.bounds.getX(), v.bounds.getY(),
+                                       theme::col::panel.darker (0.25f), v.bounds.getX(), v.bounds.getBottom(), false);
+            face.addColour (0.62, theme::col::panel.darker (0.05f));
+            g.setGradientFill (face);
+            g.fillRoundedRectangle (v.bounds, radius);
+
+            g.setColour (juce::Colours::white.withAlpha (0.14f));
+            g.drawRoundedRectangle (v.bounds.reduced (1.0f), radius - 1.0f, 1.0f);
+
+            g.setColour (juce::Colours::black.withAlpha (0.45f));
+            g.drawLine (v.bounds.getX() + 2.0f, v.bounds.getBottom() - 1.0f,
+                        v.bounds.getRight() - 2.0f, v.bounds.getBottom() - 1.0f, 1.0f);
+        }
+        else
+        {
+            g.setColour (theme::col::panel);
+            g.fillRoundedRectangle (v.bounds, radius);
+        }
+
         g.setColour (theme::col::line);
-        g.drawRoundedRectangle (v.bounds, 2.5f, 1.0f);
+        g.drawRoundedRectangle (v.bounds, radius, 1.0f);
 
-        g.setColour (theme::col::panelTop);
-        g.fillRect (v.title);
+        if (skeuo)
+        {
+            juce::ColourGradient titleGrad (theme::col::panelTop.brighter (0.16f), v.title.getX(), v.title.getY(),
+                                            theme::col::panelTop.darker (0.10f), v.title.getX(), v.title.getBottom(), false);
+            g.setGradientFill (titleGrad);
+            g.fillRect (v.title);
+            g.setColour (juce::Colours::white.withAlpha (0.18f));
+            g.drawLine (v.title.getX(), v.title.getY() + 0.5f, v.title.getRight(), v.title.getY() + 0.5f, 1.0f);
+        }
+        else
+        {
+            g.setColour (theme::col::panelTop);
+            g.fillRect (v.title);
+        }
         g.setColour (catColour.withAlpha (0.9f));
         g.fillRect (v.title.withWidth (3.0f));
         g.setColour (theme::col::line);
@@ -290,6 +325,17 @@ void PatchCanvas::paint (juce::Graphics& g)
             g.fillEllipse (r);
             g.setColour (c.withAlpha (hot ? 1.0f : 0.5f));
             g.drawEllipse (r, 1.4f);
+
+            if (theme::isSkeuo())
+            {
+                // recessed metal socket: dark pit, bright rim, specular glint
+                g.setColour (juce::Colours::black.withAlpha (0.55f));
+                g.drawEllipse (r.expanded (1.2f), 1.0f);
+                g.setColour (juce::Colours::white.withAlpha (0.30f));
+                g.drawEllipse (r.expanded (2.4f), 1.0f);
+                g.setColour (juce::Colours::black.withAlpha (0.55f));
+                g.fillEllipse (r.reduced (2.0f).translated (0.0f, 0.8f));
+            }
 
             if (v.insOn[i])
             {
@@ -325,6 +371,16 @@ void PatchCanvas::paint (juce::Graphics& g)
             g.fillEllipse (r);
             g.setColour (c.withAlpha (hot ? 1.0f : 0.5f));
             g.drawEllipse (r, 1.4f);
+
+            if (theme::isSkeuo())
+            {
+                g.setColour (juce::Colours::black.withAlpha (0.55f));
+                g.drawEllipse (r.expanded (1.2f), 1.0f);
+                g.setColour (juce::Colours::white.withAlpha (0.30f));
+                g.drawEllipse (r.expanded (2.4f), 1.0f);
+                g.setColour (juce::Colours::black.withAlpha (0.55f));
+                g.fillEllipse (r.reduced (2.0f).translated (0.0f, 0.8f));
+            }
 
             if (v.outsOn[i])
             {

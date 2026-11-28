@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include <memory>
 
@@ -18,6 +18,7 @@ public:
 
     // used by the offline screenshot tool (no audio device is opened)
     void loadPatchForShot (const PatchSpec& spec);
+    void applyThemeForShot (theme::Style s) { applyStyle (s, false); }
 
     void paint (juce::Graphics& g) override;
     void resized() override;
@@ -25,6 +26,9 @@ public:
 private:
     void timerCallback() override;
     void showPresetMenu();
+    void showThemeMenu();
+    void savePresetDialog();
+    void applyStyle (theme::Style s, bool persist = true);
     void updateStats();
 
     LoomAudioProcessor& proc;
@@ -34,8 +38,10 @@ private:
     juce::TextButton addButton    { juce::String::fromUTF8 ("+ \xe6\xa8\xa1\xe5\x9d\x97") };
     juce::TextButton fitButton    { juce::String::fromUTF8 ("\xe5\x85\xa8\xe8\xa7\x88") };
     juce::TextButton initButton   { juce::String::fromUTF8 ("\xe5\xa4\x8d\xe4\xbd\x8d") };
+    juce::TextButton themeButton  { juce::String::fromUTF8 ("\xe4\xb8\xbb\xe9\xa2\x98") };
 
     std::unique_ptr<juce::LookAndFeel_V4> lnf;
+    std::unique_ptr<juce::FileChooser> presetChooser;
     juce::String stats;
     int lastModules = -1, lastCables = -1;
 

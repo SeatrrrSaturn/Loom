@@ -6,6 +6,15 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "" FORCE)
 
+# sources carry Chinese UI strings, so force UTF-8 for both source and execution charset
+if(MSVC)
+    add_compile_options(/utf-8)
+endif()
+
+# Direct2D cannot map the bundled custom CJK typeface, which makes Chinese text
+# fall back to a Latin-only font (tofu boxes). Software renderer renders it correctly.
+add_compile_definitions(JUCE_USE_DIRECT2D=0)
+
 # ---------------------------------------------------------------------------
 # JUCE: prefer a local checkout, otherwise fetch it.
 # ---------------------------------------------------------------------------
@@ -104,6 +113,12 @@ PUBLIC
 # ---------------------------------------------------------------------------
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/Source/InfoMain.cpp")
     juce_add_console_app(LoomInfo PRODUCT_NAME "LoomInfo")
-    target_sources(LoomInfo PRIVATE Source/InfoMain.cpp)
+    target_sources(LoomInfo PRIVATE
+        Source/InfoMain.cpp
+        Source/PluginProcessor.cpp
+        Source/PluginEditor.cpp
+        Source/ui/PatchCanvas.cpp
+        Source/ui/Theme.cpp
+    )
     target_link_libraries(LoomInfo PRIVATE LoomCore juce::juce_recommended_config_flags)
 endif()

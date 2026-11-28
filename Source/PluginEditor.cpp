@@ -1,4 +1,4 @@
-#include "PluginEditor.h"
+﻿#include "PluginEditor.h"
 
 namespace loom
 {
@@ -25,13 +25,13 @@ public:
 
     juce::Font getTextButtonFont (juce::TextButton&, int buttonHeight) override
     {
-        return theme::sans (juce::jmin (12.0f, (float) buttonHeight * 0.55f), true)
+        return theme::zhSans (juce::jmin (12.0f, (float) buttonHeight * 0.55f), true)
                    .withExtraKerningFactor (0.12f);
     }
 
     juce::Font getPopupMenuFont() override
     {
-        return theme::sans (13.5f);
+        return theme::zhSans (13.5f);
     }
 
     void drawButtonBackground (juce::Graphics& g, juce::Button& b,
@@ -76,10 +76,10 @@ LoomEditor::LoomEditor (LoomAudioProcessor& p)
         b->setColour (juce::TextButton::textColourOffId, theme::col::text);
     }
 
-    presetButton.setTooltip ("Load one of the built-in patches");
-    addButton.setTooltip ("Add a module to the patch");
-    fitButton.setTooltip ("Fit the whole patch in view");
-    initButton.setTooltip ("Reset to the default sequencer voice");
+    presetButton.setTooltip (juce::String::fromUTF8 ("\xe8\xbd\xbd\xe5\x85\xa5\xe5\x86\x85\xe7\xbd\xae patch"));
+    addButton.setTooltip (juce::String::fromUTF8 ("\xe5\xbe\x80 patch \xe9\x87\x8c\xe6\xb7\xbb\xe5\x8a\xa0\xe6\xa8\xa1\xe5\x9d\x97"));
+    fitButton.setTooltip (juce::String::fromUTF8 ("\xe5\x85\xa8\xe8\xa7\x88\xe6\x95\xb4\xe5\xbc\xa0 patch"));
+    initButton.setTooltip (juce::String::fromUTF8 ("\xe6\x81\xa2\xe5\xa4\x8d\xe9\xbb\x98\xe8\xae\xa4\xe9\x9f\xb3\xe5\xba\x8f\xe5\x99\xa8\xe9\x9f\xb3\xe8\x89\xb2"));
 
     presetButton.onClick = [this] { showPresetMenu(); };
     addButton.onClick    = [this] { canvas.openAddMenu(); };
@@ -118,9 +118,9 @@ LoomEditor::~LoomEditor()
 
 void LoomEditor::updateStats()
 {
-    stats = juce::String (canvas.moduleCount()) + " MODULES   ·   "
-          + juce::String (canvas.jackCount()) + " JACKS   ·   "
-          + juce::String (canvas.cableCount()) + " CABLES";
+    stats = juce::String (canvas.moduleCount()) + juce::String::fromUTF8 (" \xe4\xb8\xaa\xe6\xa8\xa1\xe5\x9d\x97   \xc2\xb7   ")
+          + juce::String (canvas.jackCount()) + juce::String::fromUTF8 (" \xe4\xb8\xaa\xe6\x8f\x92\xe5\xad\x94   \xc2\xb7   ")
+          + juce::String (canvas.cableCount()) + juce::String::fromUTF8 (" \xe6\xa0\xb9\xe7\xba\xbf");
     lastModules = canvas.moduleCount();
     lastCables = canvas.cableCount();
 }
@@ -155,12 +155,12 @@ void LoomEditor::paint (juce::Graphics& g)
                 juce::Justification::centredLeft, false);
 
     g.setColour (theme::col::textDim);
-    g.setFont (theme::micro (8.5f).withExtraKerningFactor (0.10f));
-    g.drawText ("MODULAR SYNTHESIS", juce::Rectangle<float> (29.0f, 29.0f, 200.0f, 12.0f),
+    g.setFont (theme::zhMicro (8.5f).withExtraKerningFactor (0.06f));
+    g.drawText (juce::String::fromUTF8 ("\xe6\xa8\xa1\xe5\x9d\x97\xe5\x8c\x96\xe5\x90\x88\xe6\x88\x90\xe5\x99\xa8"), juce::Rectangle<float> (29.0f, 29.0f, 200.0f, 12.0f),
                 juce::Justification::centredLeft, false);
 
     g.setColour (theme::col::textFaint);
-    g.setFont (theme::micro (9.5f));
+    g.setFont (theme::zhSans (9.5f));
     g.drawText (stats, juce::Rectangle<float> (230.0f, 0.0f, 430.0f, (float) kHeaderHeight),
                 juce::Justification::centredLeft, false);
 
@@ -172,8 +172,8 @@ void LoomEditor::paint (juce::Graphics& g)
     g.drawLine (0.0f, footer.getY(), (float) getWidth(), footer.getY(), 1.0f);
 
     g.setColour (theme::col::textFaint);
-    g.setFont (theme::micro (9.0f));
-    g.drawText ("RIGHT-CLICK: ADD / EDIT      DRAG A JACK: PATCH      WHEEL: ZOOM      SHIFT+DRAG KNOB: FINE",
+    g.setFont (theme::zhMicro (9.0f));
+    g.drawText (juce::String::fromUTF8 ("\xe5\x8f\xb3\xe9\x94\xae\xef\xbc\x9a\xe6\xb7\xbb\xe5\x8a\xa0 / \xe7\xbc\x96\xe8\xbe\x91      \xe6\x8b\x96\xe6\x8b\xbd\xe6\x8f\x92\xe5\xad\x94\xef\xbc\x9a\xe6\x8e\xa5\xe7\xba\xbf      \xe6\xbb\x9a\xe8\xbd\xae\xef\xbc\x9a\xe7\xbc\xa9\xe6\x94\xbe      Shift+\xe6\x8b\x96\xe6\x8b\xbd\xe6\x97\x8b\xe9\x92\xae\xef\xbc\x9a\xe7\xb2\xbe\xe8\xb0\x83"),
                 footer.reduced (14.0f, 0.0f), juce::Justification::centredLeft, false);
 
     g.drawText ("LOOM v1.0.0  ·  SEATER SATURN", footer.reduced (14.0f, 0.0f),
@@ -199,6 +199,14 @@ void LoomEditor::resized()
     canvas.setBounds (area);
 }
 
+void LoomEditor::loadPatchForShot (const PatchSpec& spec)
+{
+    canvas.loadPatch (spec, false);
+    canvas.fitView();
+    updateStats();
+    repaint();
+}
+
 void LoomEditor::showPresetMenu()
 {
     juce::PopupMenu menu;
@@ -218,3 +226,5 @@ void LoomEditor::showPresetMenu()
 }
 
 } // namespace loom
+
+

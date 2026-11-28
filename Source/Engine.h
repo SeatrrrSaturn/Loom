@@ -36,6 +36,10 @@ public:
     float getLevel (int instanceId) const;
     int   loadedModuleCount() const { return loadedCount.load (std::memory_order_relaxed); }
 
+    // SCOPE modules record their input into a small ring buffer for the UI.
+    static constexpr int kScopeSize = 256;
+    bool copyScope (int instanceId, float* dst, int numSamples) const;
+
 private:
     struct Node
     {
@@ -43,6 +47,7 @@ private:
         std::unique_ptr<Module> module;
         int instanceId = 0;
         int paramCount = 0;
+        bool scopeNode = false;
         std::vector<std::pair<int, int>> inputs[kMaxPorts]; // per input jack: (node, output jack)
         bool connected[kMaxPorts] {};
         std::vector<float> inBuf, outBuf;
@@ -54,6 +59,8 @@ private:
 
     std::atomic<float> paramValues[kMaxInstances][kMaxParams];
     std::atomic<float> levels[kMaxInstances];
+    std::atomic<int>   scopeWrite[kMaxInstances];
+    float              scopeData[kMaxInstances][kScopeSize] {};
 
     std::vector<Node> graph;
     double currentSampleRate = 48000.0;

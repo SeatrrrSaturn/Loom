@@ -1,5 +1,6 @@
-#include "PatchCanvas.h"
+﻿#include "PatchCanvas.h"
 
+#include "Lang.h"
 #include "PluginProcessor.h"
 
 #include <algorithm>
@@ -11,6 +12,7 @@ namespace loom
 namespace
 {
 constexpr float kGrid = 28.0f;
+constexpr float ZHSansSize = 11.5f;
 
 juce::String twoDigit (int v)
 {
@@ -177,6 +179,34 @@ juce::Point<float> PatchCanvas::toScreen (juce::Point<float> w) const
 // ---------------------------------------------------------------------------
 // Painting
 // ---------------------------------------------------------------------------
+static juce::Path makeCableCurve (juce::Point<float> a, juce::Point<float> b)
+{
+    juce::Path p;
+    p.startNewSubPath (a);
+
+    const float dx = b.x - a.x, dy = b.y - a.y;
+    const float len = std::hypot (dx, dy);
+    if (len < 3.0f)
+        return p;
+
+    const juce::Point<float> u { dx / len, dy / len };          // along the cable
+    const juce::Point<float> n { -u.y, u.x };                   // perpendicular
+
+    // both control points bow to the same side, so the curve can never fold back
+    // on itself and produce a loop
+    const float bulge = juce::jmin (44.0f, 9.0f + len * 0.13f);
+    const float side  = dy >= 0.0f ? 1.0f : -1.0f;
+    const float reach = len * 0.36f;
+
+    p.cubicTo ({ a.x + u.x * reach + n.x * bulge * side,
+                 a.y + u.y * reach + n.y * bulge * side },
+               { b.x - u.x * reach + n.x * bulge * side,
+                 b.y - u.y * reach + n.y * bulge * side },
+               b);
+
+    return p;
+}
+
 juce::Path PatchCanvas::cablePath (const PatchCable& c) const
 {
     juce::Path p;
@@ -189,13 +219,7 @@ juce::Path PatchCanvas::cablePath (const PatchCable& c) const
     if (c.dstPort < 0 || c.dstPort >= (int) b->desc->ins.size())
         return p;
 
-    const juce::Point<float> p0 = a->outs[c.srcPort];
-    const juce::Point<float> p1 = b->ins[c.dstPort];
-    const float sag = 26.0f + std::abs (p1.y - p0.y) * 0.22f + std::abs (p1.x - p0.x) * 0.08f;
-
-    p.startNewSubPath (p0);
-    p.cubicTo ({ p0.x, p0.y + sag }, { p1.x, p1.y - sag }, p1);
-    return p;
+    return makeCableCurve (a->outs[c.srcPort], b->ins[c.dstPort]);
 }
 
 void PatchCanvas::paint (juce::Graphics& g)
@@ -245,8 +269,8 @@ void PatchCanvas::paint (juce::Graphics& g)
         g.drawLine (v.title.getX(), v.title.getBottom(), v.title.getRight(), v.title.getBottom(), 1.0f);
 
         g.setColour (theme::col::text);
-        g.setFont (theme::sans (11.0f, true).withExtraKerningFactor (0.13f));
-        g.drawText (juce::String (d->name).toUpperCase(),
+        g.setFont (theme::zhSans (ZHSansSize, true).withExtraKerningFactor (0.05f));
+        g.drawText (zh::cardTitle (d->id, d->name),
                     v.title.reduced (10.0f, 0.0f).withTrimmedRight (26.0f),
                     juce::Justification::centredLeft, false);
 
@@ -361,8 +385,35 @@ void PatchCanvas::paint (juce::Graphics& g)
                         juce::Justification::centred, false);
         }
 
-        // meters for scope / output
-        if (juce::String (d->id) == "scope" || juce::String (d->id) == "out")
+        // SCOPE draws a live waveform, OUTPUT draws a level bar
+        const juce::String typeId (d->id);
+        if (typeId == "scope")
+        {
+            const juce::Rectangle<float> area (v.x + 8.0f, v.y + 56.0f, v.w - 16.0f, 30.0f);
+            g.setColour (theme::col::panelDeep);
+            g.fillRect (area);
+            g.setColour (theme::col::line);
+            g.drawRect (area, 1.0f);
+            g.setColour (theme::col::textFaint.withAlpha (0.35f));
+            g.drawLine (area.getX(), area.getCentreY(), area.getRight(), area.getCentreY(), 1.0f);
+
+            float buf[128] {};
+            if (processor.engine().copyScope (v.id, buf, 128))
+            {
+                juce::Path wave;
+                for (int s = 0; s < 128; ++s)
+                {
+                    const float px = area.getX() + area.getWidth() * (float) s / 127.0f;
+                    const float py = area.getCentreY()
+                                   - juce::jlimit (-1.0f, 1.0f, buf[s]) * (area.getHeight() * 0.46f);
+                    if (s == 0) wave.startNewSubPath (px, py);
+                    else        wave.lineTo (px, py);
+                }
+                g.setColour (catColour.withAlpha (0.95f));
+                g.strokePath (wave, juce::PathStrokeType (1.2f));
+            }
+        }
+        else if (typeId == "out")
         {
             const float level = juce::jlimit (0.0f, 1.0f, processor.engine().getLevel (v.id));
             const juce::Rectangle<float> area (v.x + 12.0f, v.y + v.h - 12.0f, v.w - 24.0f, 3.0f);
@@ -405,27 +456,26 @@ void PatchCanvas::paint (juce::Graphics& g)
         if (src != nullptr)
         {
             const juce::Point<float> from = cableFromOutput ? src->outs[cableSrcPort] : src->ins[cableSrcPort];
-            juce::Path p;
-            const float sag = 26.0f + std::abs (cableCursor.y - from.y) * 0.22f;
-            p.startNewSubPath (from);
-            if (cableFromOutput)
-                p.cubicTo ({ from.x, from.y + sag }, { cableCursor.x, cableCursor.y - sag }, cableCursor);
-            else
-                p.cubicTo ({ cableCursor.x, cableCursor.y + sag }, { from.x, from.y - sag }, from);
 
-            const auto colour = cableFromOutput
-                                  ? theme::forPort (src->desc->outs[(size_t) cableSrcPort].kind)
-                                  : theme::forPort (src->desc->ins[(size_t) cableSrcPort].kind);
-            g.setColour (colour.withAlpha (0.95f));
-            g.strokePath (p, juce::PathStrokeType (2.6f));
+            // don't draw a stunted little loop while the mouse sits on the jack
+            if (from.getDistanceFrom (cableCursor) > 6.0f)
+            {
+                const auto p = makeCableCurve (from, cableCursor);
+
+                const auto colour = cableFromOutput
+                                      ? theme::forPort (src->desc->outs[(size_t) cableSrcPort].kind)
+                                      : theme::forPort (src->desc->ins[(size_t) cableSrcPort].kind);
+                g.setColour (colour.withAlpha (0.95f));
+                g.strokePath (p, juce::PathStrokeType (2.6f));
+            }
         }
     }
 
     if (nodes.empty())
     {
         g.setColour (theme::col::textDim);
-        g.setFont (theme::sans (13.0f));
-        g.drawText ("Right-click anywhere to add a module",
+        g.setFont (theme::zhSans (13.0f));
+        g.drawText (juce::String::fromUTF8 ("\xe5\x8f\xb3\xe9\x94\xae\xe7\xa9\xba\xe7\x99\xbd\xe5\xa4\x84\xe6\xb7\xbb\xe5\x8a\xa0\xe6\xa8\xa1\xe5\x9d\x97"),
                     getLocalBounds(), juce::Justification::centred, false);
     }
 
@@ -433,9 +483,9 @@ void PatchCanvas::paint (juce::Graphics& g)
 
     // zoom readout
     g.setColour (theme::col::textFaint);
-    g.setFont (theme::micro (10.0f));
+    g.setFont (theme::zhMicro (10.0f));
     g.drawText (juce::String (juce::roundToInt (zoom * 100.0f)) + "%  ·  "
-                    + juce::String (moduleCount()) + " modules  ·  " + juce::String (cableCount()) + " cables",
+                    + juce::String (moduleCount()) + juce::String::fromUTF8 (" \xe4\xb8\xaa\xe6\xa8\xa1\xe5\x9d\x97  \xc2\xb7  ") + juce::String (cableCount()) + juce::String::fromUTF8 (" \xe6\xa0\xb9\xe7\xba\xbf"),
                 getLocalBounds().reduced (12).removeFromBottom (18),
                 juce::Justification::bottomRight, false);
 }
@@ -852,69 +902,83 @@ void PatchCanvas::deleteModule (int id)
 void PatchCanvas::showAddMenu (juce::Point<float> worldPos)
 {
     juce::PopupMenu menu;
+    const auto& mods = Registry::modules();
     const auto cats = Registry::categories();
+
     int index = 1;
+    std::vector<int> indexToModule;   // popup item id -> row in Registry::modules()
 
     for (auto& cat : cats)
     {
         juce::PopupMenu sub;
-        for (auto& d : Registry::modules())
+        for (int i = 0; i < (int) mods.size(); ++i)
         {
+            const auto& d = mods[(size_t) i];
             if (juce::String (d.category) != cat) continue;
-            sub.addItem (index, d.name);
+            sub.addItem (index, zh::menuEntry (d.id, d.name));
+            indexToModule.push_back (i);
             ++index;
         }
-        menu.addSubMenu (cat, sub);
+        menu.addSubMenu (zh::category (cat), sub);
     }
 
     auto sp = juce::Component::SafePointer<PatchCanvas> (this);
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
-                        [sp, worldPos] (int result)
+    const auto screenPos = juce::Desktop::getInstance().getMainMouseSource().getScreenPosition();
+
+    menu.showMenuAsync (juce::PopupMenu::Options()
+                            .withTargetScreenArea (juce::Rectangle<int> (screenPos.x, screenPos.y, 1, 1)),
+                        [sp, worldPos, indexToModule] (int result)
                         {
                             if (sp == nullptr || result <= 0) return;
-                            const auto& mods = Registry::modules();
                             const int i = result - 1;
-                            if (i >= 0 && i < (int) mods.size())
-                                sp->addModuleAt (mods[(size_t) i].id, worldPos);
+                            if (i < 0 || i >= (int) indexToModule.size()) return;
+                            sp->addModuleAt (Registry::modules()[(size_t) indexToModule[(size_t) i]].id, worldPos);
                         });
 }
 
 void PatchCanvas::showCanvasMenu (juce::Point<float> worldPos)
 {
     juce::PopupMenu menu;
+    const auto& mods = Registry::modules();
     const auto cats = Registry::categories();
+
     int index = 1001;
+    std::vector<int> indexToModule;
 
     juce::PopupMenu add;
     for (auto& cat : cats)
     {
         juce::PopupMenu sub;
-        for (auto& d : Registry::modules())
+        for (int i = 0; i < (int) mods.size(); ++i)
         {
+            const auto& d = mods[(size_t) i];
             if (juce::String (d.category) != cat) continue;
-            sub.addItem (index, d.name);
+            sub.addItem (index, zh::menuEntry (d.id, d.name));
+            indexToModule.push_back (i);
             ++index;
         }
-        add.addSubMenu (cat, sub);
+        add.addSubMenu (zh::category (cat), sub);
     }
-    menu.addSubMenu ("Add module", add);
+    menu.addSubMenu (juce::String::fromUTF8 ("\xe6\xb7\xbb\xe5\x8a\xa0\xe6\xa8\xa1\xe5\x9d\x97"), add);
     menu.addSeparator();
-    menu.addItem (1, "Fit view");
-    menu.addItem (2, "Reset view (100%)");
+    menu.addItem (1, juce::String::fromUTF8 ("\xe5\x85\xa8\xe8\xa7\x88"));
+    menu.addItem (2, juce::String::fromUTF8 ("\xe5\xa4\x8d\xe4\xbd\x8d\xe8\xa7\x86\xe5\x9b\xbe\xef\xbc\x88" "100%\xef\xbc\x89"));
     menu.addSeparator();
-    menu.addItem (3, "Clear patch");
+    menu.addItem (3, juce::String::fromUTF8 ("\xe6\xb8\x85\xe7\xa9\xba patch"));
 
     auto sp = juce::Component::SafePointer<PatchCanvas> (this);
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
-                        [sp, worldPos] (int result)
+    const auto screenPos = juce::Desktop::getInstance().getMainMouseSource().getScreenPosition();
+
+    menu.showMenuAsync (juce::PopupMenu::Options()
+                            .withTargetScreenArea (juce::Rectangle<int> (screenPos.x, screenPos.y, 1, 1)),
+                        [sp, worldPos, indexToModule] (int result)
                         {
                             if (sp == nullptr || result == 0) return;
                             if (result >= 1001)
                             {
-                                const auto& mods = Registry::modules();
                                 const int i = result - 1001;
-                                if (i >= 0 && i < (int) mods.size())
-                                    sp->addModuleAt (mods[(size_t) i].id, worldPos);
+                                if (i < 0 || i >= (int) indexToModule.size()) return;
+                                sp->addModuleAt (Registry::modules()[(size_t) indexToModule[(size_t) i]].id, worldPos);
                             }
                             else if (result == 1)
                             {
@@ -939,14 +1003,16 @@ void PatchCanvas::showModuleMenu (int id)
     if (v == nullptr) return;
 
     juce::PopupMenu menu;
-    menu.addSectionHeader (v->desc->name);
-    menu.addItem (1, "Reset parameters");
-    menu.addItem (2, "Delete module");
+    menu.addSectionHeader (zh::cardTitle (v->desc->id, v->desc->name) + "  (" + juce::String (v->desc->id) + ")");
+    menu.addItem (1, juce::String::fromUTF8 ("\xe9\x87\x8d\xe7\xbd\xae\xe5\x8f\x82\xe6\x95\xb0"));
+    menu.addItem (2, juce::String::fromUTF8 ("\xe5\x88\xa0\xe9\x99\xa4\xe6\xa8\xa1\xe5\x9d\x97"));
 
     auto sp = juce::Component::SafePointer<PatchCanvas> (this);
     const juce::String type = v->desc->id;
+    const auto screenPos = juce::Desktop::getInstance().getMainMouseSource().getScreenPosition();
 
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
+    menu.showMenuAsync (juce::PopupMenu::Options()
+                            .withTargetScreenArea (juce::Rectangle<int> (screenPos.x, screenPos.y, 1, 1)),
                         [sp, id, type] (int result)
                         {
                             if (sp == nullptr) return;
@@ -980,7 +1046,7 @@ void PatchCanvas::showJackMenu (int id, int port, bool isOutput)
 
     const juce::String portName = isOutput ? v->desc->outs[(size_t) port].name
                                            : v->desc->ins[(size_t) port].name;
-    menu.addSectionHeader (juce::String (v->desc->name) + " · " + portName);
+    menu.addSectionHeader (zh::cardTitle (v->desc->id, v->desc->name) + " · " + portName);
 
     int count = 0;
     for (auto& c : model.cables)
@@ -989,12 +1055,15 @@ void PatchCanvas::showJackMenu (int id, int port, bool isOutput)
             ++count;
 
     if (count == 0)
-        menu.addItem (1, "No connections");
+        menu.addItem (1, juce::String::fromUTF8 ("\xe6\x9c\xaa\xe6\x8e\xa5\xe7\xba\xbf"));
     else
-        menu.addItem (2, "Disconnect " + juce::String (count) + " cable(s)");
+        menu.addItem (2, juce::String::fromUTF8 ("\xe6\x96\xad\xe5\xbc\x80 ") + juce::String (count) + juce::String::fromUTF8 (" \xe6\xa0\xb9\xe7\xba\xbf"));
 
     auto sp = juce::Component::SafePointer<PatchCanvas> (this);
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
+    const auto screenPos = juce::Desktop::getInstance().getMainMouseSource().getScreenPosition();
+
+    menu.showMenuAsync (juce::PopupMenu::Options()
+                            .withTargetScreenArea (juce::Rectangle<int> (screenPos.x, screenPos.y, 1, 1)),
                         [sp, id, port, isOutput] (int result)
                         {
                             if (sp == nullptr || result != 2) return;
@@ -1041,3 +1110,4 @@ void PatchCanvas::openAddMenu()
 }
 
 } // namespace loom
+

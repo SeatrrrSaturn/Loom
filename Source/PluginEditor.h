@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include <memory>
 
@@ -16,6 +16,9 @@ public:
     explicit LoomEditor (LoomAudioProcessor&);
     ~LoomEditor() override;
 
+    // used by the offline screenshot tool (no audio device is opened)
+    void loadPatchForShot (const PatchSpec& spec);
+
     void paint (juce::Graphics& g) override;
     void resized() override;
 
@@ -27,10 +30,10 @@ private:
     LoomAudioProcessor& proc;
     PatchCanvas canvas;
 
-    juce::TextButton presetButton { "PRESET" };
-    juce::TextButton addButton    { "+ MODULE" };
-    juce::TextButton fitButton    { "FIT" };
-    juce::TextButton initButton   { "INIT" };
+    juce::TextButton presetButton { juce::String::fromUTF8 ("\xe9\xa2\x84\xe8\xae\xbe") };
+    juce::TextButton addButton    { juce::String::fromUTF8 ("+ \xe6\xa8\xa1\xe5\x9d\x97") };
+    juce::TextButton fitButton    { juce::String::fromUTF8 ("\xe5\x85\xa8\xe8\xa7\x88") };
+    juce::TextButton initButton   { juce::String::fromUTF8 ("\xe5\xa4\x8d\xe4\xbd\x8d") };
 
     std::unique_ptr<juce::LookAndFeel_V4> lnf;
     juce::String stats;
@@ -40,3 +43,4 @@ private:
 };
 
 } // namespace loom
+

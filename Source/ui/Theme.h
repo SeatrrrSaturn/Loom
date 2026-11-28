@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -31,6 +31,9 @@ juce::Colour forCategory (const juce::String& category);
 
 juce::Font sans (float height, bool bold = false);
 juce::Font micro (float height);
+juce::Font zhSans (float height, bool bold = false);
+juce::Font zhMicro (float height);
+juce::String zhDebugInfo();
 
 float  normToValue (const ParamSpec& spec, float t);
 float  valueToNorm (const ParamSpec& spec, float value);
@@ -46,3 +49,4 @@ void drawKnob (juce::Graphics& g,
                int steps);
 
 } // namespace loom::theme
+

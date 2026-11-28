@@ -1,4 +1,4 @@
-#include "Theme.h"
+﻿#include "Theme.h"
 
 namespace loom::theme
 {
@@ -32,8 +32,49 @@ juce::Font sans (float height, bool bold)
                                           bold ? juce::Font::bold : juce::Font::plain));
 }
 
+static juce::Typeface::Ptr cjkFace();
+
+juce::String zhDebugInfo()
+{
+    auto f = zhSans (12.0f);
+    auto w1 = f.getStringWidth (juce::String::fromUTF8 ("\xe6\x8c\xaf\xe8\x8d\xa1\xe5\x99\xa8"));
+    auto w2 = f.getStringWidth ("ABC");
+    auto face = cjkFace();
+    return juce::String (face != nullptr ? "face=ok" : "face=null")
+           + " wCN=" + juce::String (w1) + " wABC=" + juce::String (w2);
+}
+
 juce::Font micro (float height)
 {
+    return juce::Font (juce::FontOptions ("Consolas", height, juce::Font::plain));
+}
+
+static juce::Typeface::Ptr cjkFace()
+{
+    static juce::Typeface::Ptr face = []
+    {
+        juce::MemoryBlock data;
+        if (juce::File ("C:/Windows/Fonts/simhei.ttf").loadFileAsData (data))
+            return juce::Typeface::createSystemTypefaceFor (data.getData(), data.getSize());
+        return juce::Typeface::Ptr();
+    }();
+    return face;
+}
+
+juce::Font zhSans (float height, bool bold)
+{
+    if (auto face = cjkFace())
+    {
+        juce::ignoreUnused (bold);
+        return juce::Font (juce::FontOptions (face).withHeight (height));
+    }
+    return juce::Font (juce::FontOptions ("Segoe UI", height, juce::Font::plain));
+}
+
+juce::Font zhMicro (float height)
+{
+    if (auto face = cjkFace())
+        return juce::Font (juce::FontOptions (face).withHeight (height));
     return juce::Font (juce::FontOptions ("Consolas", height, juce::Font::plain));
 }
 
@@ -181,3 +222,4 @@ void drawKnob (juce::Graphics& g,
 }
 
 } // namespace loom::theme
+

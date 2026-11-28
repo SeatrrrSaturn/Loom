@@ -13,6 +13,9 @@ LoomEngine::LoomEngine()
     for (int i = 0; i < kMaxInstances; ++i)
     {
         levels[i].store (0.0f, std::memory_order_relaxed);
+        scopeWrite[i].store (0, std::memory_order_relaxed);
+        for (int k = 0; k < kScopeSize; ++k)
+            scopeData[i][k] = 0.0f;
         for (int k = 0; k < kMaxParams; ++k)
             paramValues[i][k].store (nan, std::memory_order_relaxed);
     }
@@ -110,6 +113,7 @@ void LoomEngine::rebuild (const PatchSpec& spec)
         node.desc = desc;
         node.instanceId = m.id;
         node.paramCount = (int) desc->params.size();
+        node.scopeNode = juce::String (desc->id) == "scope";
 
         for (auto& s : surplus)
             if (s.first == m.id && s.second.first == m.type)
@@ -323,6 +327,13 @@ void LoomEngine::process (float* left, float* right, int numSamples, const juce:
             ctx.inputsConnected = conn;
             ctx.level = &levels[node.instanceId];
             node.module->process (node.inBuf.data(), node.outBuf.data(), ctx);
+
+            if (node.scopeNode && ! node.inBuf.empty())
+            {
+                const int w = scopeWrite[node.instanceId].load (std::memory_order_relaxed);
+                scopeData[node.instanceId][w] = node.inBuf[0];
+                scopeWrite[node.instanceId].store ((w + 1) & (kScopeSize - 1), std::memory_order_release);
+            }
         }
 
         triggerFlag = false;
@@ -336,6 +347,23 @@ void LoomEngine::process (float* left, float* right, int numSamples, const juce:
         const float v = levels[i].load (std::memory_order_relaxed) * 0.985f;
         levels[i].store (v, std::memory_order_relaxed);
     }
+}
+
+bool LoomEngine::copyScope (int instanceId, float* dst, int numSamples) const
+{
+    if (instanceId < 0 || instanceId >= kMaxInstances || dst == nullptr || numSamples <= 0)
+        return false;
+
+    const int n = juce::jmin (numSamples, kScopeSize);
+    int idx = (scopeWrite[instanceId].load (std::memory_order_acquire) - n + kScopeSize) & (kScopeSize - 1);
+
+    for (int i = 0; i < n; ++i)
+    {
+        dst[i] = scopeData[instanceId][idx];
+        idx = (idx + 1) & (kScopeSize - 1);
+    }
+
+    return true;
 }
 
 } // namespace loom
